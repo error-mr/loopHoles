@@ -83,12 +83,22 @@ export function SiteCheckPane({
           <button
             type="button"
             onClick={() => {
-              onUrlChange('https://google.com');
-              onScanSite('https://google.com');
+              onUrlChange('https://httpbin.org');
+              onScanSite('https://httpbin.org');
             }}
             className="px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700/80 transition-colors cursor-pointer whitespace-nowrap"
           >
-            google.com
+            httpbin.org
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onUrlChange('http://neverssl.com');
+              onScanSite('http://neverssl.com');
+            }}
+            className="px-2.5 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700/80 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            neverssl.com
           </button>
           <button
             type="submit"

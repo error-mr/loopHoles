@@ -165,12 +165,12 @@ export async function runPassiveSiteAudit(rawUrl: string): Promise<SiteAuditResu
   if (!httpsEnabled) {
     findings.push({
       id: 'site-no-https',
-      title: 'Site served over unencrypted HTTP',
+      title: 'Site runs on plain HTTP without encryption',
       severity: 'critical',
-      summary: 'Final destination does not enforce HTTPS encryption.',
+      summary: 'Traffic between the browser and server is sent in cleartext.',
       attackerAbuse:
-        'An attacker on shared Wi-Fi or an upstream network can read login passwords, session cookies, and modify pages in transit.',
-      remediation: 'Enable TLS 1.2/1.3 certificates and redirect all HTTP port 80 requests to HTTPS 443.',
+        'Anyone on the same Wi-Fi or network path can read login passwords, session cookies, and page data.',
+      remediation: 'Install a TLS certificate and redirect all port 80 traffic to HTTPS.',
       copyFix: `server {\n  listen 80;\n  return 301 https://$host$request_uri;\n}`,
     });
   }
@@ -180,10 +180,10 @@ export async function runPassiveSiteAudit(rawUrl: string): Promise<SiteAuditResu
       id: 'site-missing-hsts',
       title: 'Missing Strict-Transport-Security (HSTS) header',
       severity: 'high',
-      summary: 'Browsers are not instructed to remember HTTPS-only access.',
+      summary: 'Browsers are not told to force HTTPS on future visits.',
       attackerAbuse:
-        'First-time visitors typing the domain without https:// can be exposed to SSL-stripping downgrade attempts.',
-      remediation: 'Send a Strict-Transport-Security header with at least 1 year max-age.',
+        'If someone types the domain without https://, an attacker on the network can intercept the first request before it redirects.',
+      remediation: 'Add a Strict-Transport-Security header with a 1-year max-age.',
       copyFix: `add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;`,
     });
   }
@@ -193,10 +193,10 @@ export async function runPassiveSiteAudit(rawUrl: string): Promise<SiteAuditResu
       id: 'site-missing-csp',
       title: 'Missing Content-Security-Policy (CSP) header',
       severity: 'high',
-      summary: 'No browser policy restricts where scripts, frames, or forms can load/submit.',
+      summary: 'The browser has no rule limiting which scripts or frames can run.',
       attackerAbuse:
-        'If any page input reflects unescaped text, an attacker can chain it with injected scripts to steal tokens or hijack sessions.',
-      remediation: 'Define a strict CSP restricting script-src and frame-ancestors.',
+        'If an attacker finds any place to inject HTML or script on the page, nothing stops that script from reading tokens or running actions.',
+      remediation: 'Send a Content-Security-Policy header restricting script-src and frame-ancestors.',
       copyFix: `add_header Content-Security-Policy "default-src 'self'; object-src 'none'; frame-ancestors 'self';" always;`,
     });
   }
@@ -205,12 +205,12 @@ export async function runPassiveSiteAudit(rawUrl: string): Promise<SiteAuditResu
   if (!headersChecked['x-frame-options'] && !csp.toLowerCase().includes('frame-ancestors')) {
     findings.push({
       id: 'site-clickjacking',
-      title: 'Missing clickjacking defense (X-Frame-Options / frame-ancestors)',
+      title: 'Missing clickjacking header (X-Frame-Options)',
       severity: 'medium',
-      summary: 'Pages can be embedded inside hidden third-party iframes.',
+      summary: 'Other websites can embed this page inside a hidden iframe.',
       attackerAbuse:
-        'An attacker can overlay invisible buttons from your site over a decoy page to trick logged-in users into clicking sensitive actions.',
-      remediation: 'Add X-Frame-Options: SAMEORIGIN or CSP frame-ancestors.',
+        'A decoy page can sit over invisible buttons from your site and trick signed-in users into clicking them.',
+      remediation: 'Set X-Frame-Options: SAMEORIGIN or use CSP frame-ancestors.',
       copyFix: `add_header X-Frame-Options "SAMEORIGIN" always;`,
     });
   }
@@ -220,36 +220,62 @@ export async function runPassiveSiteAudit(rawUrl: string): Promise<SiteAuditResu
       id: 'site-nosniff',
       title: 'Missing X-Content-Type-Options: nosniff',
       severity: 'low',
-      summary: 'Browsers may MIME-sniff uploaded or static files as executable scripts.',
+      summary: 'Browsers may guess file types instead of trusting Content-Type.',
       attackerAbuse:
-        'Disguised files could be interpreted as JavaScript in legacy or misconfigured browsers.',
-      remediation: 'Add X-Content-Type-Options: nosniff on all responses.',
+        'Uploaded text or image files could be executed as scripts if a browser misreads their format.',
+      remediation: 'Add X-Content-Type-Options: nosniff to every response.',
       copyFix: `add_header X-Content-Type-Options "nosniff" always;`,
+    });
+  }
+
+  if (!headersChecked['referrer-policy']) {
+    findings.push({
+      id: 'site-referrer-policy',
+      title: 'Missing Referrer-Policy header',
+      severity: 'low',
+      summary: 'Full page URLs can leak in the Referer header when users click outbound links.',
+      attackerAbuse:
+        'If a URL holds a reset token or private ID, external sites linked from that page receive it in their logs.',
+      remediation: 'Set Referrer-Policy to strict-origin-when-cross-origin.',
+      copyFix: `add_header Referrer-Policy "strict-origin-when-cross-origin" always;`,
     });
   }
 
   if (headersChecked['access-control-allow-origin'] === '*') {
     findings.push({
       id: 'site-wildcard-cors',
-      title: 'Wildcard CORS header (Access-Control-Allow-Origin: *)',
+      title: 'Wildcard CORS policy (Access-Control-Allow-Origin: *)',
       severity: 'medium',
-      summary: 'Public cross-origin reads are permitted from any domain.',
+      summary: 'Any external website can read responses from this URL.',
       attackerAbuse:
-        'If applied to user-specific or semi-private endpoints, third-party websites can read returned responses.',
-      remediation: 'Restrict Access-Control-Allow-Origin to trusted frontend domains.',
+        'If this endpoint ever returns user-specific data, third-party scripts on other sites can fetch and read it.',
+      remediation: 'Limit Access-Control-Allow-Origin to your own frontend domain.',
       copyFix: `res.setHeader('Access-Control-Allow-Origin', 'https://app.yourdomain.com');`,
+    });
+  }
+
+  if (headersChecked['server'] && /\/\d+\.\d+/.test(headersChecked['server'])) {
+    findings.push({
+      id: 'site-server-version',
+      title: `Server header exposes software version (${headersChecked['server']})`,
+      severity: 'low',
+      summary: 'Responses include the exact web server version number.',
+      attackerAbuse:
+        'Automated scanners look for version strings to quickly match known exploits for that release.',
+      remediation: 'Hide version numbers in your web server config.',
+      copyFix: `server_tokens off;`,
     });
   }
 
   if (headersChecked['x-powered-by']) {
     findings.push({
       id: 'site-powered-by',
-      title: `Tech stack exposed via X-Powered-By (${headersChecked['x-powered-by']})`,
+      title: `X-Powered-By leaks backend framework (${headersChecked['x-powered-by']})`,
       severity: 'low',
-      summary: 'Server advertises exact framework version in every HTTP response.',
+      summary: 'Every response advertises the backend framework name.',
       attackerAbuse:
-        'Speeds up reconnaissance so attackers immediately target known CVEs for that framework.',
-      remediation: 'Disable X-Powered-By in Express/server configuration.',
+        'Gives scanners an easy shortcut to test framework-specific issues.',
+      remediation: 'Disable the X-Powered-By header in Express.',
       copyFix: `app.disable('x-powered-by');`,
     });
   }
