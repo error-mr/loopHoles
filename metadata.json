@@ -1,0 +1,6 @@
+{
+  "name": "loopHole",
+  "description": "Real-time pre-deployment security workbench for code, firewalls, AI coding agents, ethical website audits, and WhatsApp/SMS scam detection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
