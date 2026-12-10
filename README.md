@@ -53,9 +53,13 @@ Watch output from **Claude Code**, **Codex**, **OpenCode**, or **Antigravity**, 
 ![AI Agents and Chrome Extension Mode](docs/screenshots/06-ai-agents-extension.png)
 
 ### 5. Ethical Website Safety Checker (`Site Check`)
-Enter any public URL to inspect HTTPS, HSTS, CSP, clickjacking headers, and cookies, copy server fixes, and download a website **Owner Report**.
+Enter any public URL to inspect HTTPS, HSTS, CSP, clickjacking headers, and cookies, copy server fixes, and download a website **Owner Report**. Below are passive audit examples on public developer test domains (`example.com`, `httpbin.org`, and `neverssl.com`):
 
 ![Website Safety Check Results](docs/screenshots/07-site-check.png)
+
+![Passive Audit on httpbin.org](docs/screenshots/09-site-check-httpbin.png)
+
+![Passive Audit on neverssl.com](docs/screenshots/10-site-check-neverssl.png)
 
 ### 6. WhatsApp / SMS Scam Shield (`Scam Shield`)
 Paste suspicious messages or upload a chat screenshot to spot phishing links and urgency traps, then export a **Cyber-Crime Evidence** report.
@@ -165,6 +169,58 @@ npm run dev
 Open **`http://localhost:3000`** in Safari or Chrome.
 
 For a production build on macOS:
+
+```bash
+npm run build
+NODE_ENV=production npx tsx server.ts
+```
+
+---
+
+### Option C: Linux (Ubuntu / Debian / Fedora / Arch)
+
+Open your **Terminal** and run the commands for your distribution:
+
+```bash
+# 1. Install Node.js (v20+) & Git if missing
+# Ubuntu / Debian:
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs git
+# Fedora:
+# sudo dnf install -y nodejs git
+# Arch Linux:
+# sudo pacman -S --noconfirm nodejs npm git
+
+# 2. Clone the repository and enter the project folder
+git clone https://github.com/<your-username>/loophole.git
+cd loophole
+
+# 3. Install project dependencies
+npm install
+
+# 4. Create your local environment file
+cp .env.example .env
+
+# 5. Add your Gemini API key to .env
+nano .env
+```
+
+Inside `.env`, set:
+
+```env
+GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+APP_URL="http://localhost:3000"
+```
+
+Save (`Ctrl + O`, `Enter`, `Ctrl + X`) and start the server:
+
+```bash
+# 6. Launch loopHole on port 3000
+npm run dev
+```
+
+Open **`http://localhost:3000`** in your browser.
+
+For a production build on Linux:
 
 ```bash
 npm run build
